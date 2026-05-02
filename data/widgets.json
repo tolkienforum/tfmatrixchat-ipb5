@@ -1,0 +1,17 @@
+{
+    "tfMatrixChatWhosOnline": {
+        "class": "\\IPS\\Widget\\PermissionCache",
+        "restrict": [
+            "sidebar",
+            "cms"
+        ],
+        "default_area": "",
+        "allow_reuse": true,
+        "menu_style": "menu",
+        "layouts": "grid,minimal,featured,mini-grid,table,wallpaper",
+        "embeddable": false,
+        "padding": false,
+        "default_layout": "grid",
+        "searchterms": "Matrix,Synapse,Element-Web,Chat,Online,Who,Users"
+    }
+}

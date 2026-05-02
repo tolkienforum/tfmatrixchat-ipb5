@@ -1,0 +1,21 @@
+{
+    "normal": {
+        "added": [
+            "__app_tfmatrixchat_description",
+            "tfmatrixchat_no_settings",
+            "tfmatrixchat_url",
+            "tfmatrixchat_token",
+            "tfmatrixchat_room_id",
+            "tfmatrixchat_filter_usernames",
+            "block_tfMatrixChatWhosOnline",
+            "block_nobodyOnline"
+        ],
+        "edited": [],
+        "removed": []
+    },
+    "js": {
+        "added": [],
+        "edited": [],
+        "removed": []
+    }
+}
