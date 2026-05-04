@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <language>
- <app key="tfmatrixchat" version="10001">
+ <app key="tfmatrixchat" version="10002">
   <word key="__app_tfmatrixchat" js="0">Matrix Chat Widget</word>
   <word key="__app_tfmatrixchat_description" js="0">This widget shows to online users in a Matrix Chat Room.</word>
   <word key="tfmatrixchat_no_settings" js="0">please edit and configure Matrix Chat widget first.</word>

@@ -11,19 +11,31 @@
 
 namespace IPS\tfmatrixchat\widgets;
 
+use ErrorException;
+use Exception;
+use IPS\Application\Module;
 use IPS\Helpers\Form;
+use IPS\Helpers\Form\Text;
+use IPS\Log;
+use IPS\Member;
+use IPS\Output;
+use IPS\Theme;
+use IPS\Widget\PermissionCache;
+use function count;
 use function defined;
+use function in_array;
 
 /* To prevent PHP errors (extending class does not exist) revealing path */
-if (!defined("\IPS\SUITE_UNIQUE_KEY")) {
+if (!defined("\IPS\SUITE_UNIQUE_KEY"))
+{
     header(($_SERVER["SERVER_PROTOCOL"] ?? "HTTP/1.0") . " 403 Forbidden");
-    exit();
+    exit;
 }
 
 /**
  * tfMatrixChatWhosOnline Widget
  */
-class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
+class tfMatrixChatWhosOnline extends PermissionCache
 {
     /**
      * @brief	Widget Key
@@ -35,13 +47,46 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
      */
     public string $app = "tfmatrixchat";
 
-    public string $cacheKey = "";
-    public int $cacheExpiration = 60;
+
+    /**
+     * Constructor
+     *
+     * @param String $uniqueKey				Unique key for this specific instance
+     * @param array	$configuration			Widget custom configuration
+     * @param array|string|null $access		Array/JSON string of executable apps (core=sidebar only, content=IP.Content only, etc)
+     * @param string|null $orientation		Orientation (top, bottom, right, left)
+     * @param string $layout
+     * @return void
+     */
+    public function __construct(string $uniqueKey, array $configuration, array|string $access=null, string $orientation=null, string $layout='table' )
+    {
+        parent::__construct($uniqueKey, $configuration, $access, $orientation, $layout);
+
+        /* We want to use the user's permissions array which will validate social groups, clubs and groups. But, we need to remove the individual member entry */
+        $member = Member::loggedIn() ?: new Member;
+        $permissions = $member->permissionArray();
+
+        foreach($permissions as $key => $entry)
+        {
+            if(mb_substr($entry, 0, 1) === 'm')
+            {
+                unset( $permissions[ $key ] );
+                break;
+            }
+        }
+
+        /* We sort to ensure the array is always in the same order */
+        sort($permissions);
+
+        $theme = $member->skin ?: Theme::defaultTheme();
+        $this->cacheKey = "widget_{$this->key}_" . $this->uniqueKey . '_' . md5(json_encode( $configuration ) . "_" . $member->language()->id . "_" . $theme . "_" . json_encode( $permissions ) . $orientation . '-' . (int) Member::loggedIn()->canAccessModule( Module::get( 'core', 'online', 'front' ) ) );
+    }
 
     /**
      * Initialise this widget
      *
      * @return void
+     * @throws ErrorException
      */
     public function init(): void
     {
@@ -50,13 +95,13 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
         // Note: parent::init() will set a default template if you haven't, so make sure your template is defined BEFORE the parent is called.
 
         // include css for widgets:
-        \IPS\Output::i()->cssFiles = array_merge(
-            \IPS\Output::i()->cssFiles,
-            \IPS\Theme::i()->css("styles.css", $this->app, "front"),
+        Output::i()->cssFiles = array_merge(
+            Output::i()->cssFiles,
+            Theme::i()->css("styles.css", $this->app, "front"),
         );
 
         $this->template([
-            \IPS\Theme::i()->getTemplate("widgets", $this->app, "front"),
+            Theme::i()->getTemplate("widgets", $this->app, "front"),
             $this->key,
         ]);
 
@@ -74,35 +119,27 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
         $form = parent::configuration($form);
 
         $form->add(
-            new \IPS\Helpers\Form\Text(
+            new Text(
                 "tfmatrixchat_url",
-                isset($this->configuration["tfmatrixchat_url"])
-                    ? $this->configuration["tfmatrixchat_url"]
-                    : "",
+                $this->configuration["tfmatrixchat_url"] ?? "",
             ),
         );
         $form->add(
-            new \IPS\Helpers\Form\Text(
+            new Text(
                 "tfmatrixchat_token",
-                isset($this->configuration["tfmatrixchat_token"])
-                    ? $this->configuration["tfmatrixchat_token"]
-                    : "",
+                $this->configuration["tfmatrixchat_token"] ?? "",
             ),
         );
         $form->add(
-            new \IPS\Helpers\Form\Text(
+            new Text(
                 "tfmatrixchat_room_id",
-                isset($this->configuration["tfmatrixchat_room_id"])
-                    ? $this->configuration["tfmatrixchat_room_id"]
-                    : "",
+                $this->configuration["tfmatrixchat_room_id"] ?? "",
             ),
         );
         $form->add(
-            new \IPS\Helpers\Form\Text(
+            new Text(
                 "tfmatrixchat_filter_usernames",
-                isset($this->configuration["tfmatrixchat_filter_usernames"])
-                    ? $this->configuration["tfmatrixchat_filter_usernames"]
-                    : "",
+                $this->configuration["tfmatrixchat_filter_usernames"] ?? "",
             ),
         );
 
@@ -131,11 +168,8 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
         // Note you MUST route output through $this->output() rather than calling \IPS\Theme::i()->getTemplate() because of the way widgets are cached
 
         /* Do we have permission? */
-        if (
-            !\IPS\Member::loggedIn()->canAccessModule(
-                \IPS\Application\Module::get("core", "online"),
-            )
-        ) {
+        if (!Member::loggedIn()->canAccessModule(Module::get("core", "online")))
+        {
             return "";
         }
 
@@ -143,41 +177,15 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
             !isset($this->configuration["tfmatrixchat_url"]) ||
             !isset($this->configuration["tfmatrixchat_token"])
         ) {
-            return \IPS\Member::loggedIn()
+            return Member::loggedIn()
                 ->language()
                 ->addToStack("tfmatrixchat_no_settings");
         }
 
-        /* Does this go in the store? Things like active users don't get stored, and if in developer or designer mode, nothing does */
-        if (isset($this->cacheKey) and !\IPS\IN_DEV) {
-            $cacheKey = $this->cacheKey;
-            $expiration = $this->cacheExpiration;
-            // initialize with empty cache structure if non-existing
-            if (!isset(\IPS\Data\Store::i()->$cacheKey)) {
-                \IPS\Data\Store::i()->$cacheKey = ["built" => 0, "html" => ""];
-            }
-
-            // check if cache content needs to be refreshed
-            $widget = \IPS\Data\Store::i()->$cacheKey;
-            if ((int) $widget["built"] + $expiration < time()) {
-                // \IPS\Log::log('refreshing matrix chat online users, cacheKey: ' . $cacheKey, 'tfmatrixchat');
-                $content = $this->createHtml();
-                \IPS\Member::loggedIn()
-                    ->language()
-                    ->parseOutputForDisplay($content);
-                $widget = ["built" => time(), "html" => $content];
-
-                \IPS\Data\Store::i()->$cacheKey = $widget;
-            }
-
-            return $widget["html"];
-        } else {
-            \IPS\Log::log("not using cache (IN_DEV).", "tfmatrixchat");
-            return $this->createHtml();
-        }
+        return $this->createHtml();
     }
 
-    protected function createHtml()
+    protected function createHtml() : string
     {
         $url = $this->configuration["tfmatrixchat_url"];
         $token = $this->configuration["tfmatrixchat_token"];
@@ -249,22 +257,22 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
 
             // only add online users and not hidden by configuration:
             if (
-                \in_array($status, $validStatus) &&
-                !\in_array($forumUserName, $hideUsernames)
+                in_array($status, $validStatus) &&
+                !in_array($forumUserName, $hideUsernames)
             ) {
-                $member = \IPS\Member::load($forumUserName, "name");
-                array_push($members, [
+                $member = Member::load($forumUserName, "name");
+                $members[] = [
                     "name" => $forumUserName,
                     "username" => $forumUserName,
                     "status" => $status,
                     "forumUserID" => $member->member_id,
                     "seo_name" => $member->members_seo_name,
                     "groupID" => $member->member_group_id,
-                ]);
+                ];
             }
         }
 
-        $memberCount = \count($members);
+        $memberCount = count($members);
 
         if (
             isset(
@@ -320,13 +328,12 @@ class tfMatrixChatWhosOnline extends \IPS\Widget\StaticCache
         try {
             $response = file_get_contents($requestUrl, false, $context);
             if ($response === false) {
-                throw new \Exception("Could not read from (null): " . $url);
+                throw new Exception("Could not read from (null): " . $url);
             }
-            $arr = json_decode($response, true);
-            return $arr;
-        } catch (\Exception $ex) {
-            \IPS\Log::log("Could not read from: " . $url, "tfmatrixchat");
-            \IPS\Log::log(
+            return json_decode($response, true);
+        } catch (Exception $ex) {
+            Log::log("Could not read from: " . $url, "tfmatrixchat");
+            Log::log(
                 "Exception while calling file_get_contents: " .
                     $ex->getMessage(),
                 "tfmatrixchat",

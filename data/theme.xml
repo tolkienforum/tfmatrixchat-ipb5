@@ -1,24 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <theme name="Default" author_name="Invision Power Services, Inc" author_url="https://www.invisioncommunity.com">
- <template template_group="widgets" template_name="tfMatrixChatWhosOnline" template_data="$members=array(), $memberCount=0, $chatVersion=array(), $topic='', $orientation='vertical'" template_location="front" template_app="tfmatrixchat"><![CDATA[<h3 class='ipsWidget__header' title='{$chatVersion["name"]}:{$chatVersion["version"]}'>
-	{lang="block_tfMatrixChatWhosOnline"} ({$memberCount})
-</h3>
-<div class='ipsWidget__content ipsWidget__padding'>
-	{{if !empty($topic)}}
-        <div class="channelTopic">{$topic}</div>
-    {{endif}}
-	{{if $memberCount}}
-		<ul class='ipsList ipsList--csv'>
-			{{foreach $members as $m}}
-				<li class="status">
-					<span class='status_{$m["status"]}' title='{$m["name"]}: {$m["status"]}'>&#9679;</span>
-					{template="userLinkFromData" group="global" app="core" params="$m['forumUserID'], $m['username'], $m['seo_name'], $m['groupID'], TRUE"}
-				</li>
-			{{endforeach}}
-		</ul>
-	{{else}}
-		<p class='ipsType_reset ipsType_medium ipsType_light'>{lang="block_nobodyOnline"}</p>
-	{{endif}}
+ <template template_group="widgets" template_name="tfMatrixChatWhosOnline" template_data="$members=array(), $memberCount=0, $chatVersion=array(), $topic='', $orientation='vertical'" template_location="front" template_app="tfmatrixchat"><![CDATA[<div style="border-radius:inherit">
+    <h3 class='ipsWidget__header' title='{$chatVersion["name"]}:{$chatVersion["version"]}'>
+    	{lang="block_tfMatrixChatWhosOnline"} ({$memberCount})
+    </h3>
+    <div class='ipsWidget__content ipsWidget__padding'>
+    	{{if !empty($topic)}}
+            <div class="channelTopic">{$topic}</div>
+        {{endif}}
+    	{{if $memberCount}}
+    		<ul class='ipsList ipsList--inline'>
+    			{{foreach $members as $m}}
+    				<li class="status">
+    					<span class='status_{$m["status"]}' title='{$m["name"]}: {$m["status"]}'>&#9679;</span>
+    					{template="userLinkFromData" group="global" app="core" params="$m['forumUserID'], $m['username'], $m['seo_name'], $m['groupID'], TRUE"}
+    				</li>
+    			{{endforeach}}
+    		</ul>
+    	{{else}}
+    		<p class='ipsType_reset ipsType_medium ipsType_light'>{lang="block_nobodyOnline"}</p>
+    	{{endif}}
+    </div>
 </div>
 ]]></template>
  <css css_location="front" css_app="tfmatrixchat" css_attributes="" css_path="." css_name="styles.css">.channelTopic {
